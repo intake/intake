@@ -1,3 +1,4 @@
+import warnings
 from copy import deepcopy
 from functools import lru_cache, partial
 from textwrap import dedent
@@ -61,7 +62,15 @@ class AliasSource(DataSource):
     version = 2
     name = "alias"
 
-    def __init__(self, target, mapping=None, metadata=None, kwargs=None, cat_kwargs=None):
+    def __init__(
+        self,
+        target,
+        mapping=None,
+        metadata=None,
+        kwargs=None,
+        cat_kwargs=None,
+        warning=None,
+    ):
         """
 
         Parameters
@@ -76,6 +85,9 @@ class AliasSource(DataSource):
         kwargs: passed on to the target
         cat_kwargs: passed on to the target catalog if target is in
             another catalog
+        warning: str or None
+            Optional deprecation warning message emitted as a
+            ``DeprecationWarning`` when this alias entry is opened.
         """
         super(AliasSource, self).__init__(metadata)
         self.target = target
@@ -83,7 +95,10 @@ class AliasSource(DataSource):
         self.kwargs = kwargs or {}
         self.cat_kwargs = cat_kwargs or {}
         self.metadata = metadata
+        self.warning = warning
         self.source = None
+        if self.warning:
+            warnings.warn(self.warning, DeprecationWarning, stacklevel=2)
 
     def _get_source(self):
         if self.cat is None:
