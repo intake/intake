@@ -24,6 +24,7 @@ dependencies:
   - bokeh
   - dask
   - h5netcdf
+  - h5py
   - intake
   - netcdf4
   - pip
