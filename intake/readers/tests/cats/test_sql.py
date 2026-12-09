@@ -38,10 +38,11 @@ def test_pg_pandas(postgres_with_data):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="`postgresql` does not work on Windows")
-def test_pg_duck_with_pandas_input(postgres_with_data):
+@pytest.mark.parametrize("query", ["t_random", "SELECT * FROM public.t_random"])
+def test_pg_duck_with_pandas_input(postgres_with_data, query):
     data = datatypes.SQLQuery(
         conn=f"postgresql://postgres@127.0.0.1:{postgres_with_data}/tests",
-        query="t_random",
+        query=query,
     )
     reader = readers.DuckSQL(data)
     out = reader.read()
