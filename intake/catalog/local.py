@@ -13,10 +13,12 @@ import warnings
 
 from fsspec import get_filesystem_class, open_files
 from fsspec.core import split_protocol
+from fsspec.implementations.local import LocalFileSystem
+from fsspec.implementations.local import make_path_posix as fsspec_make_path_posix
 
 from .. import __version__
 from ..source import get_plugin_class, register_driver
-from ..utils import DictSerialiseMixin, classname, make_path_posix, yaml_load
+from ..utils import DictSerialiseMixin, classname, yaml_load
 from . import exceptions
 from .base import Catalog, DataSource, VersionError
 from .entry import CatalogEntry
@@ -570,6 +572,12 @@ class CatalogParser(object):
         )
 
 
+def _make_path_posix(path):
+    if "://" in path:
+        return path
+    return fsspec_make_path_posix(path)
+
+
 def get_dir(path):
     if "://" in path:
         protocol, _ = split_protocol(path)
@@ -578,8 +586,8 @@ def get_dir(path):
             # some FSs strip this, some do not
             out = protocol + "://" + out
         return out
-    path = make_path_posix(os.path.join(os.getcwd(), os.path.dirname(path)))
-    if path[-1] != "/":
+    path = LocalFileSystem._parent(path)
+    if not path.endswith("/"):
         path += "/"
     return path
 
@@ -632,7 +640,7 @@ class YAMLFileCatalog(Catalog):
             options = self.storage_options or {}
             if hasattr(self.path, "path") or hasattr(self.path, "read"):
                 file_open = self.path
-                self.path = make_path_posix(
+                self.path = _make_path_posix(
                     getattr(self.path, "path", getattr(self.path, "name", "file"))
                 )
             elif self.filesystem is None:
@@ -805,12 +813,12 @@ class YAMLFilesCatalog(Catalog):
             files = sum([open_files(p, mode="rb", **options) for p in self.path], [])
             self.name = self.name or "%i files" % len(files)
             self.description = self.description or f"Catalog generated from {len(files)} files"
-            self.path = [make_path_posix(p) for p in self.path]
+            self.path = [_make_path_posix(p) for p in self.path]
         else:
             if isinstance(self.path, str) and "*" not in self.path:
                 self.path = self.path + "/*"
             files = open_files(self.path, mode="rb", **options)
-            self.path = make_path_posix(self.path)
+            self.path = _make_path_posix(self.path)
             self.name = self.name or self.path
             self.description = (
                 self.description or f"Catalog generated from all files found in {self.path}"
@@ -823,7 +831,11 @@ class YAMLFilesCatalog(Catalog):
             name = os.path.split(f.path)[-1].replace(".yaml", "").replace(".yml", "")
             kwargs = self.kwargs.copy()
             kwargs["path"] = f.path
-            d = make_path_posix(os.path.dirname(f.path))
+            d = (
+                f.fs._parent(f.path)
+                if hasattr(f, "fs")
+                else _make_path_posix(os.path.dirname(f.path))
+            )
             if f.path not in self._cats:
                 entry = LocalCatalogEntry(
                     name,
