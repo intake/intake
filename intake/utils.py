@@ -11,6 +11,7 @@ import datetime
 import importlib
 import logging
 import os
+import re
 import sys
 import warnings
 from collections import OrderedDict
@@ -37,7 +38,10 @@ def make_path_posix(path):
     # TODO: migrate to fsspec' implementation
     if "://" in path:
         return path
-    return path.replace("\\", "/").replace("//", "/")
+    path = path.replace("\\", "/")
+    if path.startswith("//") and not path.startswith("///"):
+        return "//" + re.sub(r"/+", "/", path[2:])
+    return re.sub(r"/+", "/", path)
 
 
 def no_duplicates_constructor(loader, node, deep=False):
