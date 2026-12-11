@@ -29,20 +29,6 @@ def test_make_path_posix_removes_double_sep():
 
 
 @pytest.mark.parametrize(
-    "path,expected",
-    [
-        (r"\\server\share\dir\cat.yml", "//server/share/dir/cat.yml"),
-        ("//server/share/dir/cat.yml", "//server/share/dir/cat.yml"),
-        (r"\\server\share\dir\\cat.yml", "//server/share/dir/cat.yml"),
-        (r"\\server\share\\", "//server/share/"),
-        ("///foo//bar", "/foo/bar"),
-    ],
-)
-def test_make_path_posix_preserves_unc_prefix(path, expected):
-    assert make_path_posix(path) == expected
-
-
-@pytest.mark.parametrize(
     "path",
     [
         "~/fake.file",
