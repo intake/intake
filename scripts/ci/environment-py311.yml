@@ -29,6 +29,7 @@ dependencies:
   - s3fs
   - xarray
   - h5netcdf
+  - h5py
   - zarr
   - moto
   - httpx

@@ -473,8 +473,12 @@ class DuckDB(BaseReader):
                 elif conn.startswith("postgres"):
                     d = duckdb.connect()
                     d.execute("INSTALL postgres;LOAD postgres;")
-                    # extra params possible here https://duckdb.org/docs/extensions/postgres_scanner#usage
-                    d.execute(f"CALL postgres_attach('{conn}');")
+                    conn_literal = conn.replace("'", "''")
+                    d.execute(
+                        f"ATTACH '{conn_literal}' AS intake_postgres (TYPE POSTGRES, READ_ONLY)"
+                    )
+                    # Keep unqualified PostgreSQL table names working.
+                    d.execute("USE intake_postgres.public")
                 else:
                     d = duckdb.connect(conn)
             else:
