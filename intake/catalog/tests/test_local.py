@@ -894,3 +894,47 @@ def test_multiple_cats_params(inherit_params_multiple_cats):
         inherit_params_multiple_cats.local_and_global_params._urlpath
         == "s3://test_bucket/local_filename.parquet"
     )
+
+
+def test_get_dir_unc_path():
+    assert get_dir("//server/share/dir/cat.yml") == "//server/share/dir/"
+    if os.name == "nt":
+        assert get_dir(r"\\server\share\dir\cat.yml") == "//server/share/dir/"
+        assert get_dir(r"\\server\share\cat.yml") == "//server/share/"
+
+
+def test_yaml_catalog_unc_catalog_dir(tmp_path):
+    import io
+    from pathlib import Path
+
+    import numpy as np
+
+    yaml_text = (
+        "description: Samba share test\n"
+        "sources:\n"
+        "  test_numpy:\n"
+        "    description: Test numpy\n"
+        "    driver: intake.source.npy.NPySource\n"
+        "    args:\n"
+        '      path: "{{ CATALOG_DIR }}/numpy.npy"\n'
+    )
+
+    class _UNCFile(io.BytesIO):
+        path = "//server/share/dir/cat.yml"
+
+    cat = local.YAMLFileCatalog(_UNCFile(yaml_text.encode()))
+    assert cat._dir == "//server/share/dir/"
+    expanded = cat["test_numpy"]._yaml()["sources"]["test_numpy"]["args"]["path"]
+    assert expanded.startswith("//server/share/dir/")
+
+    if os.name == "nt":
+        drive, rest = os.path.splitdrive(str(tmp_path))
+        if drive:
+            unc_dir = Path(f"\\\\localhost\\{drive[0]}${rest}")
+            if unc_dir.exists():
+                expected = np.array([1, 2, 3])
+                np.save(tmp_path / "numpy.npy", expected)
+                (tmp_path / "cat.yml").write_text(yaml_text)
+                unc_cat = open_catalog(unc_dir / "cat.yml")
+                assert unc_cat._dir.startswith("//localhost/")
+                np.testing.assert_array_equal(unc_cat["test_numpy"].read(), expected)
