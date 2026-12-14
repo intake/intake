@@ -581,7 +581,7 @@ class SKLearnExampleReader(BaseReader):
         loader = getattr(sklearn.datasets, f"load_{name}", None) or getattr(
             sklearn.datasets, f"fetch_{name}"
         )
-        return loader()
+        return loader(**kw)
 
 
 class LlamaServerReader(BaseReader):

@@ -33,6 +33,7 @@ dependencies:
   - rasterio
   - s3fs
   - scikit-image
+  - scikit-learn
   - xarray
   - zarr
   - moto

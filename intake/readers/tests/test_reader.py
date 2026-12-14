@@ -26,10 +26,25 @@ from intake.readers.readers import (
     PolarsAvro,
     PolarsExcel,
     SKImageReader,
+    SKLearnExampleReader,
     XArrayDatasetReader,
     XArrayPatternReader,
     recommend,
 )
+
+
+def test_sklearn_example_loader_options():
+    pytest.importorskip("sklearn.datasets")
+    reader = SKLearnExampleReader(name="digits", n_class=2)
+    assert set(reader.read().target) == {0, 1}
+    assert set(reader.read(n_class=3).target) == {0, 1, 2}
+
+
+def test_sklearn_example_fetch_options(monkeypatch):
+    datasets = pytest.importorskip("sklearn.datasets")
+    monkeypatch.setattr(datasets, "fetch_california_housing", lambda **kwargs: kwargs)
+    reader = SKLearnExampleReader(name="california_housing")
+    assert reader.read(download_if_missing=False) == {"download_if_missing": False}
 
 
 def test_reader_from_call():
