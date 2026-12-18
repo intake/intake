@@ -1883,6 +1883,55 @@ container_magic = {
 }
 
 
+def _split_chained_url(url: str) -> list[str]:
+    """Split an fsspec chained URL on ``::`` outside bracketed IPv6 literals."""
+    if "::" not in url:
+        return [url]
+    parts: list[str] = []
+    bracket_depth = 0
+    start = 0
+    i = 0
+    n = len(url)
+    while i < n:
+        ch = url[i]
+        if ch == "[":
+            bracket_depth += 1
+        elif ch == "]" and bracket_depth > 0:
+            bracket_depth -= 1
+        elif bracket_depth == 0 and ch == ":" and i + 1 < n and url[i + 1] == ":":
+            parts.append(url[start:i])
+            i += 2
+            start = i
+            continue
+        i += 1
+    parts.append(url[start:])
+    return parts
+
+
+def _chained_file_url(url: str) -> str:
+    """Return the leftmost path-bearing component of a chained fsspec URL.
+
+    For chained fsspec URLs such as ``"zip://afile.ext::http://server.com/remote.zip"``
+    or ``"simplecache::tar://dir/data.csv::http://server.com/archive.tar.gz"``,
+    filetype matching should use the leftmost component carrying a path (skipping
+    bare protocol prefixes like ``"simplecache::"`` or ``"zip::"``) rather than
+    the backing archive URL.
+    """
+    parts = _split_chained_url(url)
+    if len(parts) == 1:
+        return url
+    for part in parts:
+        if not part:
+            continue
+        if "://" in part:
+            _, path = part.split("://", 1)
+            if path:
+                return path
+        elif re.search(r"[^a-zA-Z0-9_+-]", part):
+            return part
+    return url
+
+
 def recommend(
     url: str | None = None,
     mime: str | None = None,
@@ -1921,7 +1970,8 @@ def recommend(
     ignore = ignore or set()
     if isinstance(url, (list, tuple)):
         url = url[0]
-    file_url = url
+    is_chained = bool(url) and len(_split_chained_url(url)) > 1
+    file_url = _chained_file_url(url) if url else url
     if head is True and url:
         try:
             fs, url2 = fsspec.core.url_to_fs(url, **(storage_options or {}))
@@ -1930,10 +1980,11 @@ def recommend(
             mime = mime or None
         try:
             fs, url2 = fsspec.core.url_to_fs(url, **(storage_options or {}))
-            head = fs.cat_file(url2[0] if isinstance(url2, list) else url2, end=2**20)
-            if fs.protocol == "zip":
-                # Match the successfully read member, rather than the backing archive.
-                file_url = url2[0] if isinstance(url2, list) else url2
+            resolved_url = url2[0] if isinstance(url2, list) else url2
+            head = fs.cat_file(resolved_url, end=2**20)
+            if is_chained and resolved_url:
+                # Match the successfully read target member, rather than the backing archive.
+                file_url = resolved_url
         except (IOError, IndexError, ValueError):
             head = False
     else:
@@ -2020,10 +2071,10 @@ def recommend(
     out = sorted(scores, key=lambda c: scores[c], reverse=True)
     # Filter out any types the caller asked to ignore
     out = [c for c in out if c not in ignore]
-    if contents and url:
+    if contents and file_url:
         for ext in {".gz", ".gzip", ".bzip2", "bz2", ".zstd", ".tar", ".tgz"}:
-            if url.endswith(ext):
-                out.extend(recommend(url[: -len(ext)], head=False, ignore=set(scores)))
+            if file_url.endswith(ext):
+                out.extend(recommend(file_url[: -len(ext)], head=False, ignore=set(scores)))
     if out:
         return out
 
