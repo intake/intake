@@ -1001,14 +1001,14 @@ class HandleToUrlReader(BaseReader):
         elif "HAS_PARTS" in meta:
             # dataset
             ids = meta["HAS_PARTS"]["value"].split(";")
-            rr = h.cat([f"{base}/{u.lstrip('hdl:/')}" for u in ids])
+            rr = h.cat([f"{base}/{u.removeprefix('hdl:').lstrip('/')}" for u in ids])
             rr2 = [{i["type"]: i["data"] for i in json.loads(r)["values"]} for r in rr.values()]
             url = [cls._extract(r2, base) for r2 in rr2]
         return url
 
     def _read(self, data, base="https://hdl.handle.net/api/handles", **kwargs):
         h = fsspec.filesystem("http")
-        r = h.cat(f"{base}/{data.url.lstrip('hdl:/')}")
+        r = h.cat(f"{base}/{data.url.removeprefix('hdl:').lstrip('/')}")
         j = json.loads(r)
         meta = {i["type"]: i["data"] for i in j["values"]}
         url = self._extract(meta, base)
