@@ -1,5 +1,7 @@
+import json
 import tempfile
 
+import fsspec
 import pytest
 
 import intake
@@ -14,6 +16,7 @@ from intake.readers.readers import (
     DuckParquet,
     GeoPandasReader,
     GeoPandasTabular,
+    HandleToUrlReader,
     KerasImageReader,
     NumpyText,
     PandasCSV,
@@ -775,3 +778,91 @@ def test_recommend_includes_single_only_readers_for_plain_path():
     all_readers = result["importable"] + result["not_importable"]
     assert PandasCSV in all_readers
     assert DuckCSV in all_readers
+
+
+def test_handle_to_url_reader_strips_hdl_prefix_only(monkeypatch):
+    """Strip only the literal `hdl:` scheme and leading slashes, not handle characters."""
+    base = "https://hdl.handle.net/api/handles"
+    requested = []
+    responses = {
+        f"{base}/demo/dataset": {
+            "values": [
+                {
+                    "type": "HAS_PARTS",
+                    "data": {
+                        "value": "hdl:loc/part1;hdl://harvard/part2;hdl:/hdl/part3;dariah/part4"
+                    },
+                }
+            ]
+        },
+        f"{base}/loc/part1": {
+            "values": [
+                {
+                    "type": "URL_ORIGINAL_DATA",
+                    "data": {"value": '<a href="https://example.org/p1.csv">p1</a>'},
+                }
+            ]
+        },
+        f"{base}/harvard/part2": {
+            "values": [
+                {
+                    "type": "URL_ORIGINAL_DATA",
+                    "data": {"value": '<a href="https://example.org/p2.csv">p2</a>'},
+                }
+            ]
+        },
+        f"{base}/hdl/part3": {
+            "values": [
+                {
+                    "type": "URL_ORIGINAL_DATA",
+                    "data": {"value": '<a href="https://example.org/p3.csv">p3</a>'},
+                }
+            ]
+        },
+        f"{base}/dariah/part4": {
+            "values": [
+                {
+                    "type": "URL_ORIGINAL_DATA",
+                    "data": {"value": '<a href="https://example.org/p4.csv">p4</a>'},
+                }
+            ]
+        },
+        f"{base}/21.14106/single": {
+            "values": [
+                {
+                    "type": "URL_ORIGINAL_DATA",
+                    "data": {"value": '<a href="https://example.org/single.csv">s</a>'},
+                }
+            ]
+        },
+    }
+
+    class FakeHTTP:
+        def cat(self, url):
+            requested.append(url)
+            if isinstance(url, list):
+                return {u: json.dumps(responses[u]).encode() for u in url}
+            return json.dumps(responses[url]).encode()
+
+    monkeypatch.setattr(fsspec, "filesystem", lambda proto: FakeHTTP())
+    monkeypatch.setattr(datatypes, "recommend", lambda url: [datatypes.CSV])
+
+    out = HandleToUrlReader(datatypes.Handle("hdl:demo/dataset")).read(base=base)
+    assert requested[0] == f"{base}/demo/dataset"
+    assert requested[1] == [
+        f"{base}/loc/part1",
+        f"{base}/harvard/part2",
+        f"{base}/hdl/part3",
+        f"{base}/dariah/part4",
+    ]
+    assert out.url == [
+        "https://example.org/p1.csv",
+        "https://example.org/p2.csv",
+        "https://example.org/p3.csv",
+        "https://example.org/p4.csv",
+    ]
+
+    requested.clear()
+    out_single = HandleToUrlReader(datatypes.Handle("hdl://21.14106/single")).read(base=base)
+    assert requested == [f"{base}/21.14106/single"]
+    assert out_single.url == "https://example.org/single.csv"
