@@ -1429,6 +1429,20 @@ class XArrayDatasetReader(FileReader):
                 self.stash = ofs, ofs0
             else:
                 ofs = data.url
+            # A single match still needs one nesting level per pattern coordinate.
+            dims = kw.get("concat_dim")
+            if (
+                isinstance(self, XArrayPatternReader)
+                and kw.get("combine") == "nested"
+                and isinstance(dims, list)
+                and len(dims) > 1
+                and is_collection
+                and len(data.url) == 1
+            ):
+                # Each concatenation prepends its new dimension.
+                kw["concat_dim"] = dims[::-1]
+                for _ in dims[1:]:
+                    ofs = [ofs]
             return open_mfdataset(ofs, **kw)
         else:
             if (

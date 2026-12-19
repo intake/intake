@@ -251,6 +251,19 @@ def xarray_dataset():
     )
 
 
+def test_xarray_pattern_single_match_multiple_coordinates(tmp_path):
+    xr = pytest.importorskip("xarray")
+    pytest.importorskip("h5netcdf")
+    pytest.importorskip("h5py")
+    pytest.importorskip("dask")
+    source = xr.Dataset({"rain": ("x", [5, 7], {"units": "mm"})})
+    source.to_netcdf(tmp_path / "obs-2026-3.nc", engine="h5netcdf")
+
+    data = datatypes.HDF5(str(tmp_path / "obs-{year:d}-{month:d}.nc"))
+    with XArrayPatternReader(data).read() as actual:
+        xr.testing.assert_identical(actual.load(), source.expand_dims(year=[2026], month=[3]))
+
+
 def test_xarray_pattern_single_match(tmp_path):
     xr = pytest.importorskip("xarray")
     pytest.importorskip("h5netcdf")
