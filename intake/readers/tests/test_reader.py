@@ -251,6 +251,19 @@ def xarray_dataset():
     )
 
 
+def test_xarray_pattern_single_match(tmp_path):
+    xr = pytest.importorskip("xarray")
+    pytest.importorskip("h5netcdf")
+    pytest.importorskip("h5py")
+    pytest.importorskip("dask")
+    source = xr.Dataset({"rain": ("x", [5, 7])})
+    source.to_netcdf(tmp_path / "obs-3.nc", engine="h5netcdf")
+
+    data = datatypes.HDF5(str(tmp_path / "obs-{part:d}.nc"))
+    with XArrayPatternReader(data).read() as actual:
+        xr.testing.assert_equal(actual.load(), source.expand_dims(part=[3]))
+
+
 def test_xarray_pattern(tmpdir, xarray_dataset):
     import numpy as np
     from intake.readers.readers import XArrayPatternReader
