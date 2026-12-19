@@ -1412,11 +1412,11 @@ class XArrayDatasetReader(FileReader):
                 session = requests.Session()
                 session.auth = auth
             return open_dataset(data.url, session=session, **kw)
-        if isinstance(data.url, (tuple, set, list)) and len(data.url) == 1:
+        is_collection = isinstance(data.url, (tuple, set, list))
+        # A pattern can supply a concatenation coordinate even for one match.
+        if is_collection and len(data.url) == 1 and "concat_dim" not in kw:
             return open_dataset(data.url[0], **kw)
-        elif (isinstance(data.url, (tuple, set, list)) and len(data.url) > 1) or (
-            isinstance(data.url, str) and "*" in data.url
-        ):
+        elif (is_collection and data.url) or (isinstance(data.url, str) and "*" in data.url):
             if pass_url or isinstance(data, (datatypes.Zarr, datatypes.OpenDAP)):
                 ofs = data.url
             elif open_local:
@@ -1429,6 +1429,20 @@ class XArrayDatasetReader(FileReader):
                 self.stash = ofs, ofs0
             else:
                 ofs = data.url
+            # A single match still needs one nesting level per pattern coordinate.
+            dims = kw.get("concat_dim")
+            if (
+                isinstance(self, XArrayPatternReader)
+                and kw.get("combine") == "nested"
+                and isinstance(dims, list)
+                and len(dims) > 1
+                and is_collection
+                and len(data.url) == 1
+            ):
+                # Each concatenation prepends its new dimension.
+                kw["concat_dim"] = dims[::-1]
+                for _ in dims[1:]:
+                    ofs = [ofs]
             return open_mfdataset(ofs, **kw)
         else:
             if (
