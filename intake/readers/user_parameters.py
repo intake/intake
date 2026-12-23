@@ -136,7 +136,10 @@ class MultiOptionUserParameter(OptionsUserParameter):
     """
 
     def __init__(self, options: list | tuple, dtype=object, **kw):
-        super().__init__(options=options, dtype=dtype, **kw)
+        # the parent would pass each option through coerce(), which here
+        # takes the whole list of choices rather than one of them
+        SimpleUserParameter.__init__(self, dtype=dtype, **kw)
+        self.options = {self.coerce_one(o) for o in options}
 
     def coerce_one(self, value):
         return super().coerce(value)
