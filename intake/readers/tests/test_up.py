@@ -37,6 +37,30 @@ def test_named_options():
     assert out == {"k": ["athing", 1]}
 
 
+def test_multi_option():
+    from intake.readers import user_parameters as up
+
+    p = up.MultiOptionUserParameter(options=["a", "b", "c"], default=["a"])
+    assert p.options == {"a", "b", "c"}
+    assert p.validate(["a", "c"])
+    assert not p.validate(["a", "z"])
+    assert not p.validate("a")
+
+    pars = {"k": "{p}"}
+    assert up.set_values({"p": p}, pars) == {"k": ["a"]}
+
+    pars = {"k": "{p}", "p": ["b", "c"]}
+    assert up.set_values({"p": p}, pars) == {"k": ["b", "c"]}
+
+    with pytest.raises(ValueError):
+        up.set_values({"p": p}, {"k": "{p}", "p": ["z"]})
+
+    # each choice is coerced to dtype, like the options are
+    p = up.MultiOptionUserParameter(options=[1, 2, 3], default=[1], dtype=int)
+    assert p.options == {1, 2, 3}
+    assert up.set_values({"p": p}, {"k": "{p}", "p": ["2", 3]}) == {"k": [2, 3]}
+
+
 @pytest.mark.parametrize(
     "min_value, max_value, good, bad",
     [
