@@ -7,6 +7,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -56,9 +57,7 @@ def conda_prefix():
 
 def which(program):
     """Emulate posix ``which``"""
-    import distutils.spawn
-
-    return distutils.spawn.find_executable(program)
+    return shutil.which(program)
 
 
 def global_data_dir():
