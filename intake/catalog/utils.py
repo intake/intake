@@ -67,7 +67,7 @@ def _j_getshell(x):
     if isinstance(x, Undefined):
         x = x._undefined_name
     try:
-        return subprocess.check_output(x).decode()
+        return subprocess.check_output(shlex.split(x)).rstrip().decode()
     except (IOError, OSError):
         return ""
 

@@ -19,6 +19,12 @@ def test_expand_templates():
     assert utils.expand_templates(pars, context, True)[1] == {"b"}
 
 
+@pytest.mark.parametrize("func,client", [("shell", False), ("client_shell", True)])
+def test_expand_templates_shell_with_arguments(func, client):
+    pars = {"a": "{{ %s('echo \"hello world\"') }}" % func}
+    assert utils.expand_templates(pars, {}, client=client, getshell=True) == {"a": "hello world"}
+
+
 def test_expand_nested_template():
     pars = {"a": ["{{par}} hi"]}
     context = {"b": 1, "par": "ho"}
