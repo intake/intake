@@ -813,6 +813,36 @@ sources:
     assert s._storage_options["other"]
 
 
+@pytest.mark.parametrize("flatten", [True, False])
+def test_multiple_remote_cats(flatten):
+    import fsspec
+
+    options = {"other": "option"}
+    mem = fsspec.filesystem("memory", **options)
+    for name in ["one", "two"]:
+        text = (
+            "sources:\n"
+            f"  {name}:\n"
+            "    driver: csv\n"
+            "    args:\n"
+            '      urlpath: "{{ CATALOG_DIR }}/file.csv"\n'
+        )
+        mem.pipe(f"/multi_cats/cat_{name}.yaml", text.encode())
+    mem.pipe("/multi_cats/file.csv", b"a,b\n0,1")
+
+    cat = open_catalog("memory://multi_cats/*.yaml", flatten=flatten, storage_options=options)
+    if flatten:
+        assert list(cat) == ["one", "two"]
+        source = cat["one"]
+    else:
+        assert list(cat) == ["cat_one", "cat_two"]
+        assert cat["cat_one"].path == "memory:///multi_cats/cat_one.yaml"
+        source = cat["cat_one"]["one"]
+    assert source.data.url == "memory:///multi_cats/file.csv"
+    assert source.data.storage_options == options
+    assert source.read().to_dict("list") == {"a": [0], "b": [1]}
+
+
 def test_cat_add(tmpdir):
     tmpdir = str(tmpdir)
     fn = os.path.join(tmpdir, "cat.yaml")

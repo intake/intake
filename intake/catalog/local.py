@@ -830,12 +830,14 @@ class YAMLFilesCatalog(Catalog):
         for f in files:
             name = os.path.split(f.path)[-1].replace(".yaml", "").replace(".yml", "")
             kwargs = self.kwargs.copy()
-            kwargs["path"] = f.path
-            d = (
-                f.fs._parent(f.path)
-                if hasattr(f, "fs")
-                else _make_path_posix(os.path.dirname(f.path))
-            )
+            if isinstance(f.fs, LocalFileSystem) or "://" in f.path:
+                kwargs["path"] = f.path
+                d = f.fs._parent(f.path)
+            else:
+                # without its protocol, the path would be taken for a local file
+                kwargs["path"] = f.full_name
+                kwargs["fs"] = f.fs
+                d = get_dir(f.full_name)
             if f.path not in self._cats:
                 entry = LocalCatalogEntry(
                     name,
