@@ -1,6 +1,6 @@
 from intake.readers.entry import Catalog, ReaderDescription
 from intake.readers.readers import BaseReader
-from intake.readers.search import Importable, Text
+from intake.readers.search import Importable, Not, Text
 
 
 class NotImportable(BaseReader):
@@ -35,3 +35,23 @@ def test_1():
     assert "en1" in cat2
     assert "en2" not in cat2
     assert "en3" not in cat2
+
+
+def test_search_negation():
+    cat = Catalog()
+    for alias, title in [
+        ("today", "weather"),
+        ("past", "archived weather"),
+        ("roads", "traffic"),
+        ("news", "headlines"),
+    ]:
+        entry = ReaderDescription("intake.readers.readers:BaseReader", kwargs={"title": title})
+        cat.aliases[alias] = cat.add_entry(entry)
+
+    archived = Text("archived")
+    topics = Text("weather") | Text("traffic")
+    active = cat.search(Not(archived))
+    assert set(active) == {"today", "roads", "news"}
+    assert set(cat.search(~archived)) == set(active)
+    assert set(cat.search(topics & ~archived)) == {"today", "roads"}
+    assert set(cat.search(~~archived)) == set(cat.search(archived)) == {"past"}

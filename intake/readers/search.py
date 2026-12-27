@@ -25,7 +25,7 @@ class SearchBase:
     def __and__(self, other):
         return And(self, other)
 
-    def __inv__(self):
+    def __invert__(self):
         return Not(self)
 
 
